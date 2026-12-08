@@ -1,8 +1,6 @@
 name: Weekly Workspace Validation
 
 on:
-  schedule:
-    - cron: "37 4 * * 0"
   workflow_dispatch:
 
 permissions:

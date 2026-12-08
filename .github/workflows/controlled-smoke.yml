@@ -1,8 +1,6 @@
 name: Controlled Smoke
 
 on:
-  schedule:
-    - cron: "47 5 * * *"
   workflow_dispatch:
     inputs:
       scope:
@@ -51,7 +49,7 @@ env:
 jobs:
   transfer_replay:
     name: Replay deterministic x64 transfer
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'transfer-replay' }}
+    if: ${{ inputs.scope == 'transfer-replay' }}
     permissions:
       contents: read
       actions: read
@@ -65,7 +63,7 @@ jobs:
 
   prepare:
     name: Prepare smoke metadata
-    if: ${{ github.event_name == 'schedule' || inputs.scope != 'transfer-replay' }}
+    if: ${{ inputs.scope != 'transfer-replay' }}
     runs-on: ubuntu-latest
     outputs:
       package_version: ${{ steps.meta.outputs.package_version }}
@@ -94,7 +92,7 @@ jobs:
 
   ed2k_server:
     name: Build Linux ED2K server
-    if: ${{ github.event_name == 'schedule' || inputs.scope != 'transfer-replay' }}
+    if: ${{ inputs.scope != 'transfer-replay' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout ED2K server
@@ -143,7 +141,7 @@ jobs:
   ed2k_wsl_preflight:
     name: Prove Linux ED2K server readiness through WSL
     needs: ed2k_server
-    if: ${{ github.event_name == 'schedule' || inputs.scope != 'transfer-replay' }}
+    if: ${{ inputs.scope != 'transfer-replay' }}
     runs-on: windows-2022
     timeout-minutes: 10
     env:
@@ -269,7 +267,7 @@ jobs:
       - prepare
       - ed2k_server
       - ed2k_wsl_preflight
-    if: ${{ needs.ed2k_wsl_preflight.result == 'success' && (github.event_name == 'schedule' || inputs.scope == 'full') }}
+    if: ${{ needs.ed2k_wsl_preflight.result == 'success' && inputs.scope == 'full' }}
     strategy:
       fail-fast: false
       matrix:
@@ -446,7 +444,7 @@ jobs:
     needs:
       - prepare
       - ed2k_wsl_preflight
-    if: ${{ needs.ed2k_wsl_preflight.result == 'success' && (github.event_name == 'schedule' || inputs.scope == 'full') }}
+    if: ${{ needs.ed2k_wsl_preflight.result == 'success' && inputs.scope == 'full' }}
     uses: emulebb/emulebb-build/.github/workflows/reusable-workspace-command.yml@main
     with:
       app_ref: ${{ github.sha }}
@@ -573,13 +571,13 @@ jobs:
       - ed2k_wsl_preflight
       - smoke
       - arm64_smoke
-    if: ${{ always() && (github.event_name == 'schedule' || inputs.scope != 'transfer-replay') && needs.prepare.result == 'success' }}
+    if: ${{ always() && inputs.scope != 'transfer-replay' && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Write smoke summary
         shell: bash
         env:
-          SMOKE_SCOPE: ${{ github.event_name == 'schedule' && 'full' || inputs.scope }}
+          SMOKE_SCOPE: ${{ inputs.scope }}
           PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
           SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
           ED2K_SERVER_RESULT: ${{ needs.ed2k_server.result }}
@@ -640,7 +638,7 @@ jobs:
           retention-days: 30
 
       - name: Update smoke failure issue
-        if: ${{ github.event_name == 'schedule' || inputs.scope == 'full' }}
+        if: ${{ inputs.scope == 'full' }}
         uses: actions/github-script@v8
         env:
           PREFLIGHT_RESULT: ${{ needs.ed2k_wsl_preflight.result }}
